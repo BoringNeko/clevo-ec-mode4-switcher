@@ -29,7 +29,7 @@
 
 通过反汇编 EC 8051 固件（`0x07039..0x070A1`）与 ACPI `DSDT` 确认：
 
-1. EC 内部硬编码了 **`180 W`（`0x00B4`）** 整机功耗检测阈值，且 BIOS 中 `BoardId Power Limit Setting -> Adapter Watt`（写入 EC 命令 `0xE8`）**并不被该例程读取**。
+1. EC 内部硬编码了 **`180 W`（`0x00B4`）** 整机功耗检测阈值，且 BIOS 中 `Advanced -> BoardId Power Limit Setting -> Adapter Watt`（写入 EC 命令 `0xE8`）**并不被该例程读取**。
 2. 当整机输入功率连续约 6 秒高于 `180 W` **且** 当前处于普通性能模式 `(EC_RAM[0x01D9] & 0x0D) == 0x04` 时，EC 触发 ACPI `_Q6C` 事件：
    - `DSDT` `_Q6C` 执行 `ACBT = Zero; Notify(NPCF, 0xC0)`，瞬间将 GPU 功耗墙从 `140 W` 打回 VBIOS 默认 **`85 W`**；
    - 必须等整机回落到 `130 W`（`0x0082`）以下才会通过 `_Q6D` 恢复。
@@ -51,44 +51,44 @@
 
 > **进制警告**：以下标注 **`HEX`（十六进制）** 的选项必须在 BIOS 中按十六进制输入；标注 **`DEC`（十进制）** 的选项按十进制输入。修改前建议记录原值；所有项均可通过恢复默认 BIOS 设置还原。
 
-### 1. GPU 功耗墙与动态超频（`Advanced -> NV Settings`）
+### 1. GPU 功耗墙与动态超频
 
-| 菜单路径 | 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
+| 菜单完整路径 | 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `Advanced -> NV Settings` | `Platform Power Aware Boot` (`Setup+0xBE7`) | 选项 | `Enabled` | **`Enabled`** | **禁止关闭**，关闭后 GPU 会锁死 85 W |
-| `... -> Device 2 NPCF Setting` | `TGP/DB Control` (`Setup+0xBF4`) | **HEX** | `BB44` | **`FF04`** | 性能档启用静态 cTGP（不再和 CPU 抢动态配额）；如需娱乐档也启用静态 cTGP 可填 `FF0C` |
-| `... -> Device 2 NPCF Setting` | 第 3 组（Performance）`Baseline TGP on AC` (`Setup+0xC58`) | **HEX** | `F0` (115W) | **`1B8`** (140W)<br>或甜点 `168` (130W) / `140` (125W) | 计算公式：`85 W + (HEX转十进制 / 8)`；RTX 4060 甜点在 125~130 W，追求极限填 `1B8`（140 W） |
+| `Advanced -> NV Settings -> Device 2 NPCF Setting` | `TGP/DB Control` (`Setup+0xBF4`) | **HEX** | `BB44` | **`FF04`** | 性能档启用静态 cTGP（不再和 CPU 抢动态配额）；如需娱乐档也启用静态 cTGP 可填 `FF0C` |
+| `Advanced -> NV Settings -> Device 2 NPCF Setting` | 第 3 组（Performance）`Baseline TGP on AC` (`Setup+0xC58`) | **HEX** | `F0` (115W) | **`1B8`** (140W)<br>或甜点 `168` (130W) / `140` (125W) | 计算公式：`85 W + (HEX转十进制 / 8)`；RTX 4060 甜点在 125~130 W，追求极限填 `1B8`（140 W） |
 
-### 2. CPU 性能档功耗与整机限制（`Advanced -> Power Config Setting`）
+### 2. CPU 性能档功耗与整机限制
 
-> 进入本机型对应激活 SKU 组（`For CPU Core G Setting`）内的**第 3 组（Performance 档）**，以下全部为 **十进制（DEC）**：
+> 全部位于 `Advanced -> Power Config Setting` 内本机型激活 SKU 分区（`For CPU Core G Setting`）的**第 3 组（Performance 档）**，均为 **十进制（DEC）**：
 
-| 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
-| :--- | :---: | :---: | :---: | :--- |
-| `Power Limit 1` (`Setup+0x119B`) | **DEC** | `65` | **`75`** | 性能档 CPU 长时功耗墙（W） |
-| `Power Limit 2` (`Setup+0x12DB`) | **DEC** | `115` | **`115`** | 短时突发功耗墙（W） |
-| `Platform Psys PL1 Power` (`Setup+0x141B`) | **DEC** | `198` | **`240`** | 整机 Psys PL1（W），配合 230 W 电源 |
-| `Platform Psys PL2 Power` (`Setup+0x155B`) | **DEC** | `198` | **`250`** | 整机 Psys PL2（W） |
-| `Tcc Offset` (`Setup+0x1E81`) | **DEC** | `2` | **`2`** | 保持原值（`TjMAX = 98~100 °C` 保护） |
-
-### 3. 平台功耗与 VR 供电限制（`Advanced -> Power & Performance -> CPU - Power Management Control`）
-
-| 菜单路径 | 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
+| 菜单完整路径 | 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `CPU - Power Management Control` | `Platform PL1 Power` (`CpuSetup+0x32`) | **DEC** | `180000` | **`230000`** | 单位 mW（`230 W`） |
-| `CPU - Power Management Control` | `Platform PL2 Power` (`CpuSetup+0x38`) | **DEC** | `180000` | **`240000`** | 单位 mW（`240 W`） |
-| `... -> CPU VR Settings` | `PSYS PMax Power` (`CpuSetup+0x12B`) | **DEC** | `1680` | **`2160`** | 单位 `0.125 W`（`2160 / 8 = 270 W`），解除原 210 W 平台天花板 |
+| `Advanced -> Power Config Setting`（`For CPU Core G Setting` 第 3 组） | `Power Limit 1` (`Setup+0x119B`) | **DEC** | `65` | **`75`** | 性能档 CPU 长时功耗墙（W） |
+| `Advanced -> Power Config Setting`（`For CPU Core G Setting` 第 3 组） | `Power Limit 2` (`Setup+0x12DB`) | **DEC** | `115` | **`115`** | 短时突发功耗墙（W） |
+| `Advanced -> Power Config Setting`（`For CPU Core G Setting` 第 3 组） | `Platform Psys PL1 Power` (`Setup+0x141B`) | **DEC** | `198` | **`240`** | 整机 Psys PL1（W），配合 230 W 电源 |
+| `Advanced -> Power Config Setting`（`For CPU Core G Setting` 第 3 组） | `Platform Psys PL2 Power` (`Setup+0x155B`) | **DEC** | `198` | **`250`** | 整机 Psys PL2（W） |
+| `Advanced -> Power Config Setting`（`For CPU Core G Setting` 第 3 组） | `Tcc Offset` (`Setup+0x1E81`) | **DEC** | `2` | **`2`** | 保持原值（`TjMAX = 98~100 °C` 保护） |
+
+### 3. 平台功耗与 VR 供电限制
+
+| 菜单完整路径 | 选项名（NVRAM 偏移） | 进制 | 原值 | 推荐值 | 说明 |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| `Advanced -> Power & Performance -> CPU - Power Management Control` | `Platform PL1 Power` (`CpuSetup+0x32`) | **DEC** | `180000` | **`230000`** | 单位 mW（`230 W`） |
+| `Advanced -> Power & Performance -> CPU - Power Management Control` | `Platform PL2 Power` (`CpuSetup+0x38`) | **DEC** | `180000` | **`240000`** | 单位 mW（`240 W`） |
+| `Advanced -> Power & Performance -> CPU - Power Management Control -> CPU VR Settings` | `PSYS PMax Power` (`CpuSetup+0x12B`) | **DEC** | `1680` | **`2160`** | 单位 `0.125 W`（`2160 / 8 = 270 W`），解除原 210 W 平台天花板 |
 
 ### 4. 可选进阶项与禁忌提醒
 
-| 菜单路径 | 选项名 | 建议 |
+| 菜单完整路径 | 选项名（NVRAM 偏移） | 建议 |
 | :--- | :--- | :--- |
-| `... -> Core/IA VR Settings` | `For ADL CPU AC Loadline` (`CpuSetup+0x3DF`, **DEC**) | 默认 `200`（`2.00 mΩ`）；可选试降 `170 → 160` 降压降温，须同步用 HWiNFO 检查有效频率防止 IA CEP 虚频 |
-| `... -> Core/IA VR Settings` | `For ADL CPU DC Loadline` (`CpuSetup+0x3E1`, **DEC**) | **保持 `200` 勿改**，修改会导致 CPU 功耗计量失真 |
-| `... -> Core/IA VR Settings` | IA `VR TDC` | **建议保持原厂**，可在默认超线程双烤下平滑兜底整机 ~233 W，保护 230 W 电源与主板 VRM |
-| `Advanced -> Thermal Configuration -> Intel(R) DTT` | `Intel(R) Dynamic Tuning Technology` (`Setup+0x6B1`) | 配合 Mode 4 可保持 **`Enabled`**（若不希望 `SEN2` 温度介入控制也可设 `Disabled`） |
-| CPU 电源管理 | `CPU C-States` | **保持 `Enabled`**（关闭会升高待机温度并损失最高单核 4.7 GHz 睿频） |
-| CPU 核心配置 | `Hyper-Threading`（超线程） | 默认 `Enabled` 最均衡；纯游戏追求全核 4.09 GHz + Ring 3.59 GHz 可选关闭（多核渲染吞吐降 ~15~25%） |
+| `Advanced -> Power & Performance -> CPU - Power Management Control -> CPU VR Settings -> Core/IA VR Settings` | `For ADL CPU AC Loadline` (`CpuSetup+0x3DF`, **DEC**) | 默认 `200`（`2.00 mΩ`）；可选试降 `170 → 160` 降压降温，须同步用 HWiNFO 检查有效频率防止 IA CEP 虚频 |
+| `Advanced -> Power & Performance -> CPU - Power Management Control -> CPU VR Settings -> Core/IA VR Settings` | `For ADL CPU DC Loadline` (`CpuSetup+0x3E1`, **DEC**) | **保持 `200` 勿改**，修改会导致 CPU 功耗计量失真 |
+| `Advanced -> Power & Performance -> CPU - Power Management Control -> CPU VR Settings -> Core/IA VR Settings` | `TDC Enable` (`CpuSetup+0x19B`) / `TDC Current Limit` (`CpuSetup+0x191`) / `TDC Time Window` (`CpuSetup+0x1A0`) | **建议保持原厂**，可在默认超线程双烤下平滑兜底整机 ~233 W，保护 230 W 电源与主板 VRM |
+| `Advanced -> Thermal Configuration -> Intel(R) Dynamic Tuning Technology Configuration` | `Intel(R) Dynamic Tuning Technology` (`Setup+0x6B1`) | 配合 Mode 4 可保持 **`Enabled`**（若不希望 `SEN2` 温度介入控制也可设 `Disabled`） |
+| `Advanced -> Power & Performance -> CPU - Power Management Control` | `C states` (`CpuSetup+0x14`) / `Package C State Limit` (`CpuSetup+0x4B`) | **保持 `Enabled`**（关闭会升高待机温度并损失最高单核 4.7 GHz 睿频） |
+| `Advanced -> CPU Configuration`（或 `Advanced -> Advanced Chipset Control`） | `Hyper-Threading` (`CpuSetup+0x5`) | 默认 `Enabled` 最均衡；纯游戏追求全核 4.09 GHz + Ring 3.59 GHz 可选关闭（多核渲染吞吐降 ~15~25%） |
 
 ---
 
@@ -97,7 +97,7 @@
 ### 目录结构
 
 ```text
-mode4_git/
+clevo-ec-mode4-switcher/
 ├── README.md                    # 本文档
 ├── enable_mode4.bat             # 一键手动切换至 EC Mode 4
 ├── restore_perf.bat             # 一键恢复标准性能模式（0x19000002）
