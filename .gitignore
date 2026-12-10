@@ -1,0 +1,11 @@
+# Runtime logs
+*.log
+
+# Local firmware dumps & hardware telemetry CSVs (never commit)
+*.bin
+*.rom
+*.fd
+*.cap
+*.csv
+*.CSV
+dump/
